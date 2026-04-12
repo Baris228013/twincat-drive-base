@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_OverrideCfg" Id="{af4b7013-9d94-441c-b09e-266c3ae3a8c3}">
+    <Declaration><![CDATA[TYPE ST_OverrideCfg :
+STRUCT
+	OverrideVelocity     : BOOL;
+    OverrideAcceleration : BOOL;
+    OverrideDeceleration : BOOL;
+    OverrideJerk         : BOOL;
+    OverrideValueVelocity      : LREAL;
+    OverrideValueAcceleration  : LREAL;
+    OverrideValueDeceleration  : LREAL;
+    OverrideValueJerk          : LREAL;	
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

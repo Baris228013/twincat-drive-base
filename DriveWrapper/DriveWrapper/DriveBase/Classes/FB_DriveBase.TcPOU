@@ -1,0 +1,447 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_DriveBase" Id="{a2fb2580-c0b4-4e83-85f6-62ffbef9540a}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_DriveBase
+VAR_INPUT
+	//Stop
+	bSafetyOK			: BOOL;
+	bInterlockOK		: BOOL;
+	//PowerOn
+	bEnableAxis			: BOOL;
+	bEnableAxisPositive : BOOL;
+	bEnableAxisNegative : BOOL;
+	fOverride			: LREAL	:= 100;
+	//Homing
+ 	bReferenzschalter	: BOOL; 
+	//Jogging			 
+	bJogFwd				: BOOL;
+	bJogBwd				: BOOL;
+END_VAR
+
+VAR_OUTPUT
+	_bAxisReady			: BOOL;
+	_bAchseRefenced		: BOOL;
+	_bAchseNotMoving	: BOOL;			// Achse still stand
+	_bMotionBusy		: BOOL;			// ´MC blocks busy 
+	_bAxisError 		: BOOL;			// Axis error
+	_bCmdError			: BOOL;			// Motion control blocks error
+END_VAR
+
+VAR_IN_OUT
+	stAxisRef	:	AXIS_REF; 
+END_VAR
+
+VAR	
+	// Requests
+	_bReqHalt 			: BOOL;
+	_bReqHome			: BOOL;
+	_bReqMoveVelocity	: BOOL;
+	_bReqMoveAbsolut	: BOOL;
+	_bReqMoveRelative	: BOOL;
+	_bReqMoveJogMode 	: BOOL;
+	_bReqReset 			: BOOL;
+
+	//Motion control blocks
+	_fbPowerOn			: MC_Power;			//MC-Baustein Achsfreigabe
+	_fbHome				: MC_Home;			//MC-Baustein Referenzfahrt
+	_fbStop 			: MC_Stop;			//MC-Baustein Achse anhalten, weitere Fahrbefehle werden verriegelt		
+	_fbHalt				: MC_Halt;			//MC-Baustein Achse anhalten, keine Verriegelung gegen weitere Fahrbefehle
+	_fbMoveVelocity		: MC_MoveVelocity;	//MC-Baustein Endlosfahrt mit Geschwindigkeit
+	_fbMoveAbsolute 	: MC_MoveAbsolute;	//MC-Baustein Fahrt auf Absolutposition
+	_fbMoveRelative 	: MC_MoveRelative;	//MC-Baustein Fahrt mit relativen Verfahrweg
+	_fbJogging			: MC_Jog;			//MC-Baustein joggen, vertippen
+	_fbReset			: MC_Reset;			//MC-Baustein für den Reset der Achse selbst
+	
+	//Config
+	_stDriveConfig	: ST_DriveCfg;
+	
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[stAxisRef();
+
+// Private Methods which check imidiate stop the enabling cyclic
+_Stop();
+_PowerOn();
+
+// Handling the Requests cyclic
+_HandleRequests();
+
+// Call of Motion Blocks
+_CallsMotionControl();
+
+//  Status
+_bAxisError :=	stAxisRef.Status.Error;
+
+_bCmdError :=	_fbPowerOn.Error OR _fbHome.Error OR _fbStop.Error OR _fbHalt.Error OR 
+		  		_fbMoveVelocity.Error OR _fbMoveAbsolute.Error OR _fbMoveRelative.Error OR
+				_fbJogging.Error;
+
+_bAxisReady := _fbPowerOn.Status;
+
+_bAchseRefenced := stAxisRef.Status.Homed;
+
+_bAchseNotMoving := stAxisRef.Status.NotMoving;
+
+_bMotionBusy	:= _fbPowerOn.Busy OR _fbHome.Busy OR _fbStop.Busy OR _fbHalt.Busy OR 
+		  		   _fbMoveVelocity.Busy OR _fbMoveAbsolute.Busy OR _fbMoveRelative.Busy OR
+				   _fbJogging.Busy;
+
+	
+	
+				]]></ST>
+    </Implementation>
+    <Folder Name="FB_Init" Id="{59dfb679-79dd-4177-baa9-5c3fabc7b99e}" />
+    <Folder Name="PrivateMethods" Id="{620d85b1-818c-4b61-9c55-9157754645e7}" />
+    <Action Name="_CallsMotionControl" Id="{73ffb14f-a10d-45a3-ac5f-5e6d497edc37}">
+      <Implementation>
+        <ST><![CDATA[// Cyclic Call of Motion Blocks
+
+_fbPowerOn( 
+    Axis:= stAxisRef, 
+	Enable:= , 
+	Enable_Positive:= , 
+	Enable_Negative:= , 
+	Override:= , 
+	BufferMode:= , 
+	Options:= , 
+	Status=> , 
+	Busy=> , 
+	Error=> , 
+	ErrorID=> );
+	
+_fbHome(
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Position:= , 
+	HomingMode:= , 
+	BufferMode:= , 
+	Options:= , 
+	bCalibrationCam:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );	
+
+_fbStop (
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	Options:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+			
+_fbHalt (
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	BufferMode:= , 
+	Options:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+	
+_fbMoveVelocity (
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Velocity:= , 
+	Acceleration:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	Direction:= , 
+	BufferMode:= , 
+	Options:= , 
+	InVelocity=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+	
+_fbMoveAbsolute(
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Position:= , 
+	Velocity:= , 
+	Acceleration:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	BufferMode:= , 
+	Options:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+	
+_fbMoveRelative(
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Distance:= , 
+	Velocity:= , 
+	Acceleration:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	BufferMode:= , 
+	Options:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+	
+_fbJogging(
+	Axis:= stAxisRef, 
+	JogForward:= , 
+	JogBackwards:= , 
+	Mode:= , 
+	Position:= , 
+	Velocity:= , 
+	Acceleration:= , 
+	Deceleration:= , 
+	Jerk:= , 
+	Done=> , 
+	Busy=> , 
+	Active=> , 
+	CommandAborted=> , 
+	Error=> , 
+	ErrorID=> );
+		
+_fbReset(
+	Axis:= stAxisRef, 
+	Execute:= , 
+	Done=> , 
+	Busy=> , 
+	Error=> , 
+	ErrorID=> );]]></ST>
+      </Implementation>
+    </Action>
+    <Method Name="_HandleRequests" Id="{ba2ebe44-dedb-41c1-ab86-06441d9928bf}" FolderPath="PrivateMethods\">
+      <Declaration><![CDATA[METHOD PRIVATE _HandleRequests
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbReset.Execute := FALSE;
+_fbHalt.Execute	:= FALSE;
+_fbHome.Execute := FALSE;
+_fbMoveVelocity.Execute := FALSE;
+_fbMoveAbsolute.Execute := FALSE;
+_fbMoveRelative.Execute := FALSE;
+//_fbJogging. := FALSE; 
+
+//Accept reset request as long as drive powered independet from bussy signals or error
+IF _bReqReset AND _bAxisReady THEN
+	_fbReset.Execute	:= TRUE;
+	_bReqReset := FALSE;
+END_IF
+// Accept halt request as long as drive powered independet from bussy signals or error
+IF _bReqHalt AND _bAxisReady THEN
+	_fbHalt.Execute	:= TRUE;
+	_bReqHalt := FALSE;
+END_IF
+
+// Accept motion activities when axis not bussy and ready to drive according to error situation or return.
+IF  NOT _bAxisReady OR _bMotionBusy OR _bAxisError OR  _bCmdError THEN
+RETURN;	
+END_IF
+
+IF _bReqHome THEN
+	_fbHome.Execute	:= TRUE;
+	_bReqHome := FALSE;
+END_IF
+
+IF _bReqMoveVelocity THEN
+	_fbMoveVelocity.Execute	:= TRUE;
+	_bReqMoveVelocity := FALSE;
+END_IF
+
+IF _bReqMoveAbsolut THEN
+	_fbMoveAbsolute.Execute	:= TRUE;
+	_bReqMoveAbsolut := FALSE;
+END_IF
+
+IF _bReqMoveRelative THEN
+	_fbMoveRelative.Execute	:= TRUE;
+	_bReqMoveRelative := FALSE;
+END_IF
+
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="_PowerOn" Id="{3d944546-720a-49df-95b5-10a7cefc9e32}" FolderPath="PrivateMethods\">
+      <Declaration><![CDATA[METHOD PRIVATE _PowerOn
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbPowerOn.BufferMode  	:= _stDriveConfig.uiPowerOnBuffer;  // MC_Aborting 16#0 => sofort abschalten
+
+_fbPowerOn.Override 	:= fOverride;
+
+_fbPowerOn.Enable 			:= bEnableAxis ;
+_fbPowerOn.Enable_Positive 	:= bEnableAxisPositive;
+_fbPowerOn.Enable_Negative 	:= bEnableAxisNegative;
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="_Stop" Id="{cf1e49b6-ce05-4110-b9c2-b5fddfe3bf0d}" FolderPath="PrivateMethods\">
+      <Declaration><![CDATA[METHOD PRIVATE _Stop
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbStop.Deceleration	:= _stDriveConfig.fStopDeceleration;
+_fbStop.Jerk			:= _stDriveConfig.fStopJerk;
+
+_fbStop.Execute			:= NOT bSafetyOK OR  NOT bInterlockOK;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_Init" Id="{6b8f8330-16ca-4501-b92f-ba54fa7d99b1}" FolderPath="FB_Init\">
+      <Declaration><![CDATA[//FB_Init is always available implicitly and it is used primarily for initialization.
+//The return value is not evaluated. For a specific influence, you can also declare the
+//methods explicitly and provide additional code there with the standard initialization
+//code. You can evaluate the return value.
+METHOD FB_Init: BOOL
+VAR_INPUT
+    bInitRetains: BOOL; // TRUE: the retain variables are initialized (reset warm / reset cold)
+    bInCopyCode: BOOL;  // TRUE: the instance will be copied to the copy code afterward (online change)   
+	stDriveConfig	: ST_DriveCfg;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_stDriveConfig := stDriveConfig;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Halt" Id="{a4f2e5f3-9eed-406b-ae1b-e8ca4fb27878}">
+      <Declaration><![CDATA[METHOD PUBLIC Halt
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbHalt.BufferMode 	 := _stDriveConfig.uiHaltBufferMode;
+_fbHalt.Jerk 		 := _stDriveConfig.fHaltJerk;
+_fbHalt.Deceleration := _stDriveConfig.fHaltDeceleration;
+
+IF  NOT _bReqHalt THEN
+	_bReqHalt := TRUE;
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Home" Id="{90af1bc0-f464-440d-88dd-5eaeb9923e26}">
+      <Declaration><![CDATA[METHOD PUBLIC Home
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[//Homing durchführen und Referenzposition definieren
+_fbHome.Position := _stDriveConfig.rReferencingPosition;
+_fbHome.bCalibrationCam := bReferenzschalter;
+
+//Referenzierungsmodus wird ausgewählt
+IF _stDriveConfig.iReferencingMode = MC_DefaultHoming THEN
+	_fbHome.HomingMode := MC_DefaultHoming;
+ELSIF _stDriveConfig.iReferencingMode = MC_Direct THEN
+	_fbHome.HomingMode := MC_Direct;
+ELSIF _stDriveConfig.iReferencingMode = MC_ForceCalibration THEN
+	_fbHome.HomingMode := MC_ForceCalibration;
+ELSIF _stDriveConfig.iReferencingMode = MC_ResetCalibration THEN
+	_fbHome.HomingMode := MC_ResetCalibration;
+END_IF;
+
+// Leave homing request
+IF  NOT _bReqHome  THEN
+	_bReqHome := TRUE;
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MoveAbsolut" Id="{f7ff2838-abd7-4a9f-b0b8-57c8012d5ac5}">
+      <Declaration><![CDATA[METHOD PUBLIC MoveAbsolut
+VAR_INPUT
+	fTargetPos			: LREAL;
+	stConfigOverride 	: ST_OverrideCfg;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbMoveAbsolute.Position 	 := fTargetPos;
+_fbMoveAbsolute.Velocity 	 := SEL (stConfigOverride.OverrideVelocity, _stDriveConfig.fAbsolutModeVel, stConfigOverride.OverrideValueVelocity );
+_fbMoveAbsolute.Deceleration := SEL (stConfigOverride.OverrideDeceleration, _stDriveConfig.fAbsolutModeDec, stConfigOverride.OverrideValueDeceleration );
+_fbMoveAbsolute.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stDriveConfig.fAbsolutModeAcc, stConfigOverride.OverrideValueAcceleration );
+_fbMoveAbsolute.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fAbsolutModeJerk, stConfigOverride.OverrideValueJerk );
+
+IF  NOT _bReqMoveAbsolut  THEN
+	_bReqMoveAbsolut := TRUE;
+END_IF
+
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MoveRelative" Id="{7430a794-7e69-48dc-97ec-031317ac1fbe}">
+      <Declaration><![CDATA[METHOD PUBLIC MoveRelative
+VAR_INPUT
+	fDistance			: LREAL;
+	stConfigOverride 	: ST_OverrideCfg;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbMoveRelative.Distance	 := fDistance;
+_fbMoveRelative.Velocity 	 := SEL (stConfigOverride.OverrideVelocity, _stDriveConfig.fRelativeModeVel, stConfigOverride.OverrideValueVelocity );
+_fbMoveRelative.Deceleration := SEL (stConfigOverride.OverrideDeceleration, _stDriveConfig.fRelativeModeDec, stConfigOverride.OverrideValueDeceleration );
+_fbMoveRelative.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stDriveConfig.fRelativeModeAcc, stConfigOverride.OverrideValueAcceleration );
+_fbMoveRelative.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fRelativeModeJerk, stConfigOverride.OverrideValueJerk );
+
+IF  NOT _bReqMoveRelative  THEN
+	_bReqMoveRelative := TRUE;
+END_IF
+
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MoveVelocity" Id="{f8c391d7-de38-4b76-a368-40767d319aab}">
+      <Declaration><![CDATA[METHOD MoveVelocity : BOOL
+VAR_INPUT
+	fVelocity	: LREAL;
+	stConfigOverride 	: ST_OverrideCfg;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_fbMoveVelocity.Velocity 	 := ABS(fVelocity);
+_fbMoveVelocity.Deceleration := SEL (stConfigOverride.OverrideDeceleration, _stDriveConfig.fVelocityModeDec, stConfigOverride.OverrideValueDeceleration );
+_fbMoveVelocity.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stDriveConfig.fVelocityModeAcc, stConfigOverride.OverrideValueAcceleration );
+_fbMoveVelocity.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fVelocityModeJerk, stConfigOverride.OverrideValueJerk );
+_fbMoveVelocity.Direction 	 := SEL(fVelocity >= 0, MC_Positive_Direction, MC_Negative_Direction);
+
+IF  NOT _bReqMoveVelocity  THEN
+	_bReqMoveVelocity := TRUE;
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Reset" Id="{4d76a696-8f25-4d64-834e-b49e0a4bdb78}">
+      <Declaration><![CDATA[METHOD PUBLIC Reset
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF  NOT _bReqReset THEN
+	_bReqReset := TRUE;
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="MAIN" Id="{b4cd4eee-38ea-434f-9e0e-273b0ff21a28}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR	
+fbMyFirstDrive : FB_DriveBase (stDriveConfig := GVL_Main.stConfigAxis1);
+//Test Inputs for the axis
+bSafetyOKMain 			: BOOL;
+bInterlockOKMain 		: BOOL;
+bEnableAxisMain 		: BOOL;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbMyFirstDrive(
+    bSafetyOK := bSafetyOKMain,
+    bInterlockOK := bInterlockOKMain,
+    bEnableAxis := bEnableAxisMain,
+    bEnableAxisPositive := ,
+    bEnableAxisNegative := ,
+    fOverride := 100.0,
+    bReferenzschalter := GVL_Main.bReferenceSwitchAxis1,
+	bJogFwd := GVL_Main.bJogForward,
+	bJogBwd := GVL_Main.bJogBackward,
+	stAxisRef := GVL_Main.stAxis1	
+);
+	
+				]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

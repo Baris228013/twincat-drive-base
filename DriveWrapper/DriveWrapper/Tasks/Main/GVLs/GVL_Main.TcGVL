@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="GVL_Main" Id="{d46ec120-25ec-4ddc-941a-0af7d842e16d}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+stAxis1 : AXIS_REF;
+bReferenceSwitchAxis1 AT %IX100.0 : BOOL;
+stConfigAxis1 : ST_DriveCfg := (
+        							sName := 'Axis 1',
+									// Config Velocity Mode
+									fVelocityModeVel := 100.0,
+									fVelocityModeAcc := 200.0,
+									fVelocityModeDec := 200.0,
+									fVelocityModeJerk := 1000.0,							
+									// Config Jog Mode
+									fJogModeVel := 20.0,
+									fJogModeAcc := 100.0,
+									fJogModeDec := 100.0,    
+									fJogModeJerk:= 800.0,
+									fJogModeMode:= MC_JOGMODE_STANDARD_SLOW,// Move as long as the buttons True
+									// Config Absolut Mode
+									fAbsolutModeVel := 80.0,
+									fAbsolutModeAcc := 150.0,
+									fAbsolutModeDec := 150.0,
+									fAbsolutModeJerk := 800.0,							
+									// Config Relative Mode
+									fRelativeModeVel := 60.0,
+									fRelativeModeAcc := 120.0,
+									fRelativeModeDec := 120.0,
+									fRelativeModeJerk:= 800.0,	
+									// Referencing config
+									rReferencingPosition := 0.0,			//Referenzierungsposition, welche gesetzt wird, wenn Achse Referenzschalter erreicht hat [mm]
+									iReferencingMode := MC_DefaultHoming,	//Auswahl des Referenzierungsmodus (0: Default, 1: Direkt, 2: Force Calibration, 3: Reset Calibration)							
+									// PowerOn Config
+									uiPowerOnBuffer := MC_Aborting,			// MC_Aborting 16#0 => sofort abschalten, MC_Buffered 16#1 => wartet bis Auftragende							
+									// Interlock Stop config
+									fStopJerk := 2000.0,
+									fStopDeceleration := 300.0,							
+									// Halt
+									fHaltJerk := 1500.0,
+									fHaltDeceleration := 200.0,
+									uiHaltBufferMode := MC_Aborting			// MC_Aborting 16#0 => sofort abschalten, MC_Buffered 16#1 => wartet bis Auftragende
+ 								   );
+bJogForward AT %IX100.1 	: BOOL;
+bJogBackward AT %IX100.2 	: BOOL;								   
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

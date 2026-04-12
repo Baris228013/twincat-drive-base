@@ -1,0 +1,13 @@
+# TwinCAT generated files
+**/_Boot/
+**/_CompileInfo/
+**/_Libraries/
+
+# Generated / backup files
+*.tmc
+*.bak
+
+# Visual Studio
+.vs/
+bin/
+obj/

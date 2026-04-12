@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_DriveCfg" Id="{d3a13904-c47d-4404-9725-5da0f2393ae7}">
+    <Declaration><![CDATA[TYPE ST_DriveCfg :
+STRUCT
+	// Name	
+	sName				: STRING(50);
+	//Config Velocity Mode
+	fVelocityModeVel    : LREAL;
+    fVelocityModeAcc	: LREAL;
+    fVelocityModeDec 	: LREAL;
+	fVelocityModeJerk	: LREAL;
+	//Config Jog Mode
+    fJogModeVel         : LREAL;
+    fJogModeAcc      	: LREAL;
+    fJogModeDec    		: LREAL;
+	fJogModeJerk   		: LREAL;	
+	fJogModeMode		: INT;
+	//Config Absolut Mode
+    fAbsolutModeVel     : LREAL;
+    fAbsolutModeAcc  	: LREAL;
+    fAbsolutModeDec  	: LREAL;
+	fAbsolutModeJerk	: LREAL;	
+	//Config Relative Mode
+    fRelativeModeVel    : LREAL;
+    fRelativeModeAcc  	: LREAL;
+    fRelativeModeDec  	: LREAL;
+	fRelativeModeJerk	: LREAL;	
+	//Referencing config
+	rReferencingPosition: LREAL; //Referenzierungsposition, welche gesetzt wird, wenn Achse Referenzschalter erreicht hat [mm]
+	iReferencingMode	: INT; 	 //Auswahl des Referenzierungsmodus (0: Default, 1: Direkt, 2: Force Calibration, 3: Reset Calibration)
+	//PowerOn Config			 
+	uiPowerOnBuffer		: UINT;  // MC_Aborting 16#0 => sofort abschalten, MC_Buffered 16#1 => wartet bis Auftragende
+	//Interlock Stop config		
+	fStopJerk			: LREAL;
+	fStopDeceleration	: LREAL;
+	//Halt
+	fHaltJerk			: LREAL;
+	fHaltDeceleration	: LREAL;
+	uiHaltBufferMode	: UINT;  // MC_Aborting 16#0 => sofort abschalten, MC_Buffered 16#1 => wartet bis Auftragende
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>
