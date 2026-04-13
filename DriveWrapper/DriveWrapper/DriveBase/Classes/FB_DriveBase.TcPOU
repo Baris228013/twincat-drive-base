@@ -3,6 +3,8 @@
   <POU Name="FB_DriveBase" Id="{a2fb2580-c0b4-4e83-85f6-62ffbef9540a}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_DriveBase
 VAR_INPUT
+	//Operating mode
+	OperatingMode		: E_OperatingMode;
 	//Stop
 	bSafetyOK			: BOOL;
 	bInterlockOK		: BOOL;
@@ -19,12 +21,15 @@ VAR_INPUT
 END_VAR
 
 VAR_OUTPUT
-	_bAxisReady			: BOOL;
-	_bAchseRefenced		: BOOL;
-	_bAchseNotMoving	: BOOL;			// Achse still stand
-	_bMotionBusy		: BOOL;			// ´MC blocks busy 
-	_bAxisError 		: BOOL;			// Axis error
-	_bCmdError			: BOOL;			// Motion control blocks error
+	_bAxisReady				 : BOOL;
+	_bAchseRefenced			 : BOOL;
+	_bAchseNotMoving		 : BOOL;			// Achse still stand
+	_bMotionBusy			 : BOOL;			// ´MC blocks busy 
+	_bAxisError 			 : BOOL;			// Axis error
+	_bCmdError				 : BOOL;			// Motion control blocks error
+	rAktuellePosition		 : LREAL;
+	rAktuelleGeschwindigkeit : LREAL;
+	bAchseStillstand		 : BOOL;	
 END_VAR
 
 VAR_IN_OUT
@@ -67,6 +72,11 @@ _PowerOn();
 // Handling the Requests cyclic
 _HandleRequests();
 
+//_MoveJog Call cyclic
+IF OperatingMode = E_OperatingMode.Manual AND (bJogFwd OR bJogBwd) THEN
+	_MoveJog();
+END_IF
+
 // Call of Motion Blocks
 _CallsMotionControl();
 
@@ -86,8 +96,15 @@ _bAchseNotMoving := stAxisRef.Status.NotMoving;
 _bMotionBusy	:= _fbPowerOn.Busy OR _fbHome.Busy OR _fbStop.Busy OR _fbHalt.Busy OR 
 		  		   _fbMoveVelocity.Busy OR _fbMoveAbsolute.Busy OR _fbMoveRelative.Busy OR
 				   _fbJogging.Busy;
+		
+rAktuellePosition := stAxisRef.NcToPlc.ActPos;
+rAktuelleGeschwindigkeit := stAxisRef.NcToPlc.ActVelo;
 
-	
+IF stAxisRef.Status.StandStill THEN
+	bAchseStillstand := TRUE;
+ELSE
+	bAchseStillstand := FALSE;
+END_IF	
 	
 				]]></ST>
     </Implementation>
@@ -243,41 +260,71 @@ _fbMoveAbsolute.Execute := FALSE;
 _fbMoveRelative.Execute := FALSE;
 //_fbJogging. := FALSE; 
 
-//Accept reset request as long as drive powered independet from bussy signals or error
+//Accept Reset request "as long as drive powered independet from bussy signals or error"
 IF _bReqReset AND _bAxisReady THEN
 	_fbReset.Execute	:= TRUE;
 	_bReqReset := FALSE;
 END_IF
-// Accept halt request as long as drive powered independet from bussy signals or error
+
+// Accept Halt request "as long as drive powered independet from bussy signals or error"
 IF _bReqHalt AND _bAxisReady THEN
 	_fbHalt.Execute	:= TRUE;
 	_bReqHalt := FALSE;
 END_IF
 
-// Accept motion activities when axis not bussy and ready to drive according to error situation or return.
-IF  NOT _bAxisReady OR _bMotionBusy OR _bAxisError OR  _bCmdError THEN
-RETURN;	
-END_IF
+	// Motion request Home
+	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	AND  _bReqHome THEN
+		_fbHome.Execute	:= TRUE;
+		_bReqHome := FALSE;
+	ELSE
+		_bReqHome := FALSE;
+	END_IF
+	
+	// Motion request Move Velocity
+	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	AND _bReqMoveVelocity THEN
+		_fbMoveVelocity.Execute	:= TRUE;
+		_bReqMoveVelocity := FALSE;
+	ELSE
+		_bReqMoveVelocity := FALSE;
+	END_IF
+	
+	// Motion request Move Absolut
+	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	AND _bReqMoveAbsolut THEN
+		_fbMoveAbsolute.Execute	:= TRUE;
+		_bReqMoveAbsolut := FALSE;
+	ELSE
+		_bReqMoveAbsolut := FALSE;
+	END_IF
+	
+	// Motion request Move Relative
+	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	AND _bReqMoveRelative THEN
+		_fbMoveRelative.Execute	:= TRUE;
+		_bReqMoveRelative := FALSE;
+	ELSE
+		_bReqMoveRelative := FALSE;
+	END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="_MoveJog" Id="{f84afe6a-358b-47e9-b9cb-101adeb6a207}" FolderPath="PrivateMethods\">
+      <Declaration><![CDATA[METHOD _MoveJog
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[
+_fbJogging.Mode := _stDriveConfig.fJogModeMode;
+_fbJogging.Velocity := _stDriveConfig.fJogModeVel;
+_fbJogging.Acceleration := _stDriveConfig.fJogModeAcc;
+_fbJogging.Deceleration := _stDriveConfig.fJogModeDec;
+_fbJogging.Jerk	:= _stDriveConfig.fJogModeJerk;
 
-IF _bReqHome THEN
-	_fbHome.Execute	:= TRUE;
-	_bReqHome := FALSE;
-END_IF
-
-IF _bReqMoveVelocity THEN
-	_fbMoveVelocity.Execute	:= TRUE;
-	_bReqMoveVelocity := FALSE;
-END_IF
-
-IF _bReqMoveAbsolut THEN
-	_fbMoveAbsolute.Execute	:= TRUE;
-	_bReqMoveAbsolut := FALSE;
-END_IF
-
-IF _bReqMoveRelative THEN
-	_fbMoveRelative.Execute	:= TRUE;
-	_bReqMoveRelative := FALSE;
-END_IF
+_fbJogging.JogForward := bJogFwd;
+_fbJogging.JogBackwards := bJogBwd;	
 
 ]]></ST>
       </Implementation>
@@ -363,7 +410,7 @@ ELSIF _stDriveConfig.iReferencingMode = MC_ResetCalibration THEN
 END_IF;
 
 // Leave homing request
-IF  NOT _bReqHome  THEN
+IF NOT _bReqHome AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service) THEN
 	_bReqHome := TRUE;
 END_IF
 ]]></ST>
@@ -383,7 +430,7 @@ _fbMoveAbsolute.Deceleration := SEL (stConfigOverride.OverrideDeceleration, _stD
 _fbMoveAbsolute.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stDriveConfig.fAbsolutModeAcc, stConfigOverride.OverrideValueAcceleration );
 _fbMoveAbsolute.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fAbsolutModeJerk, stConfigOverride.OverrideValueJerk );
 
-IF  NOT _bReqMoveAbsolut  THEN
+IF  NOT _bReqMoveAbsolut AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service)   THEN
 	_bReqMoveAbsolut := TRUE;
 END_IF
 
@@ -404,7 +451,7 @@ _fbMoveRelative.Deceleration := SEL (stConfigOverride.OverrideDeceleration, _stD
 _fbMoveRelative.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stDriveConfig.fRelativeModeAcc, stConfigOverride.OverrideValueAcceleration );
 _fbMoveRelative.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fRelativeModeJerk, stConfigOverride.OverrideValueJerk );
 
-IF  NOT _bReqMoveRelative  THEN
+IF  NOT _bReqMoveRelative AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service)  THEN
 	_bReqMoveRelative := TRUE;
 END_IF
 
@@ -425,7 +472,7 @@ _fbMoveVelocity.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stD
 _fbMoveVelocity.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fVelocityModeJerk, stConfigOverride.OverrideValueJerk );
 _fbMoveVelocity.Direction 	 := SEL(fVelocity >= 0, MC_Positive_Direction, MC_Negative_Direction);
 
-IF  NOT _bReqMoveVelocity  THEN
+IF  NOT _bReqMoveVelocity AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service) THEN
 	_bReqMoveVelocity := TRUE;
 END_IF
 ]]></ST>

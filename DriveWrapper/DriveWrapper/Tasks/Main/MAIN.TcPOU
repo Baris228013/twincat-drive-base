@@ -5,6 +5,7 @@
 VAR	
 fbMyFirstDrive : FB_DriveBase (stDriveConfig := GVL_Main.stConfigAxis1);
 //Test Inputs for the axis
+eOperatingMode			: E_OperatingMode;
 bSafetyOKMain 			: BOOL;
 bInterlockOKMain 		: BOOL;
 bEnableAxisMain 		: BOOL;
@@ -12,6 +13,7 @@ END_VAR
 ]]></Declaration>
     <Implementation>
       <ST><![CDATA[fbMyFirstDrive(
+	OperatingMode := eOperatingMode,
     bSafetyOK := bSafetyOKMain,
     bInterlockOK := bInterlockOKMain,
     bEnableAxis := bEnableAxisMain,
