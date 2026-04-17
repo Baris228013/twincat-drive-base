@@ -21,15 +21,16 @@ VAR_INPUT
 END_VAR
 
 VAR_OUTPUT
-	_bAxisReady				 : BOOL;
-	_bAchseRefenced			 : BOOL;
-	_bAchseNotMoving		 : BOOL;			// Achse still stand
-	_bMotionBusy			 : BOOL;			// ´MC blocks busy 
-	_bAxisError 			 : BOOL;			// Axis error
-	_bCmdError				 : BOOL;			// Motion control blocks error
-	rAktuellePosition		 : LREAL;
-	rAktuelleGeschwindigkeit : LREAL;
-	bAchseStillstand		 : BOOL;	
+	bAxisReady				: BOOL;
+	bAchseRefenced			: BOOL;
+	bAchseNotMoving		 	: BOOL;			// Achse still stand
+	bMotionBusy			 	: BOOL;			// ´MC blocks busy 
+	bAxisError 			 	: BOOL;			// Axis error
+	bCmdError				: BOOL;			// Motion control blocks error
+	bRequestRejected		: BOOL;
+	rAktuellePosition		: LREAL;
+	rAktuelleGeschwindigkeit: LREAL;
+	bAchseStillstand		: BOOL;	
 END_VAR
 
 VAR_IN_OUT
@@ -39,13 +40,19 @@ END_VAR
 VAR	
 	// Requests
 	_bReqHalt 			: BOOL;
+	_bReqReset 			: BOOL;
+	
 	_bReqHome			: BOOL;
 	_bReqMoveVelocity	: BOOL;
 	_bReqMoveAbsolut	: BOOL;
 	_bReqMoveRelative	: BOOL;
 	_bReqMoveJogMode 	: BOOL;
-	_bReqReset 			: BOOL;
-
+	
+	_bReqHomeRejected	: BOOL;
+	_bReqMoveAbsRejected: BOOL;
+	_bReqMoveVelRejected: BOOL;
+	_bReqMoveRelRejected: BOOL;
+	
 	//Motion control blocks
 	_fbPowerOn			: MC_Power;			//MC-Baustein Achsfreigabe
 	_fbHome				: MC_Home;			//MC-Baustein Referenzfahrt
@@ -81,23 +88,26 @@ END_IF
 _CallsMotionControl();
 
 //  Status
-_bAxisError :=	stAxisRef.Status.Error;
+bAxisError :=	stAxisRef.Status.Error;
 
-_bCmdError :=	_fbPowerOn.Error OR _fbHome.Error OR _fbStop.Error OR _fbHalt.Error OR 
+bCmdError :=	_fbPowerOn.Error OR _fbHome.Error OR _fbStop.Error OR _fbHalt.Error OR 
 		  		_fbMoveVelocity.Error OR _fbMoveAbsolute.Error OR _fbMoveRelative.Error OR
 				_fbJogging.Error;
 
-_bAxisReady := _fbPowerOn.Status;
+bAxisReady := _fbPowerOn.Status;
 
-_bAchseRefenced := stAxisRef.Status.Homed;
+bAchseRefenced := stAxisRef.Status.Homed;
 
-_bAchseNotMoving := stAxisRef.Status.NotMoving;
+bAchseNotMoving := stAxisRef.Status.NotMoving;
 
-_bMotionBusy	:= _fbPowerOn.Busy OR _fbHome.Busy OR _fbStop.Busy OR _fbHalt.Busy OR 
+bMotionBusy	:= _fbPowerOn.Busy OR _fbHome.Busy OR _fbStop.Busy OR _fbHalt.Busy OR 
 		  		   _fbMoveVelocity.Busy OR _fbMoveAbsolute.Busy OR _fbMoveRelative.Busy OR
 				   _fbJogging.Busy;
-		
+
+bRequestRejected	:= 	_bReqHomeRejected or _bReqMoveAbsRejected or _bReqMoveVelRejected or _bReqMoveRelRejected; 	
+
 rAktuellePosition := stAxisRef.NcToPlc.ActPos;
+
 rAktuelleGeschwindigkeit := stAxisRef.NcToPlc.ActVelo;
 
 IF stAxisRef.Status.StandStill THEN
@@ -261,19 +271,19 @@ _fbMoveRelative.Execute := FALSE;
 //_fbJogging. := FALSE; 
 
 //Accept Reset request "as long as drive powered independet from bussy signals or error"
-IF _bReqReset AND _bAxisReady THEN
+IF _bReqReset AND bAxisReady THEN
 	_fbReset.Execute	:= TRUE;
 	_bReqReset := FALSE;
 END_IF
 
 // Accept Halt request "as long as drive powered independet from bussy signals or error"
-IF _bReqHalt AND _bAxisReady THEN
+IF _bReqHalt AND bAxisReady THEN
 	_fbHalt.Execute	:= TRUE;
 	_bReqHalt := FALSE;
 END_IF
 
 	// Motion request Home
-	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	IF bAxisReady AND NOT bMotionBusy AND NOT bAxisError AND NOT bCmdError
 	AND  _bReqHome THEN
 		_fbHome.Execute	:= TRUE;
 		_bReqHome := FALSE;
@@ -282,30 +292,33 @@ END_IF
 	END_IF
 	
 	// Motion request Move Velocity
-	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	IF bAxisReady AND NOT bMotionBusy AND NOT bAxisError AND NOT bCmdError
 	AND _bReqMoveVelocity THEN
 		_fbMoveVelocity.Execute	:= TRUE;
 		_bReqMoveVelocity := FALSE;
 	ELSE
 		_bReqMoveVelocity := FALSE;
+		_bReqMoveVelRejected := TRUE;
 	END_IF
 	
 	// Motion request Move Absolut
-	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	IF bAxisReady AND NOT bMotionBusy AND NOT bAxisError AND NOT bCmdError
 	AND _bReqMoveAbsolut THEN
 		_fbMoveAbsolute.Execute	:= TRUE;
 		_bReqMoveAbsolut := FALSE;
 	ELSE
 		_bReqMoveAbsolut := FALSE;
+		_bReqMoveAbsRejected := TRUE;
 	END_IF
 	
 	// Motion request Move Relative
-	IF _bAxisReady AND NOT _bMotionBusy AND NOT _bAxisError AND NOT _bCmdError
+	IF bAxisReady AND NOT bMotionBusy AND NOT bAxisError AND NOT bCmdError
 	AND _bReqMoveRelative THEN
 		_fbMoveRelative.Execute	:= TRUE;
 		_bReqMoveRelative := FALSE;
 	ELSE
 		_bReqMoveRelative := FALSE;
+		_bReqMoveRelRejected := TRUE;
 	END_IF
 ]]></ST>
       </Implementation>
@@ -411,6 +424,7 @@ END_IF;
 
 // Leave homing request
 IF NOT _bReqHome AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service) THEN
+	_bReqHomeRejected := FALSE;
 	_bReqHome := TRUE;
 END_IF
 ]]></ST>
@@ -431,6 +445,7 @@ _fbMoveAbsolute.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stD
 _fbMoveAbsolute.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fAbsolutModeJerk, stConfigOverride.OverrideValueJerk );
 
 IF  NOT _bReqMoveAbsolut AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service)   THEN
+	_bReqMoveAbsRejected := FALSE;
 	_bReqMoveAbsolut := TRUE;
 END_IF
 
@@ -452,6 +467,7 @@ _fbMoveRelative.Acceleration := SEL (stConfigOverride.OverrideAcceleration, _stD
 _fbMoveRelative.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fRelativeModeJerk, stConfigOverride.OverrideValueJerk );
 
 IF  NOT _bReqMoveRelative AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service)  THEN
+	_bReqMoveRelRejected := FALSE;
 	_bReqMoveRelative := TRUE;
 END_IF
 
@@ -473,6 +489,7 @@ _fbMoveVelocity.Jerk 		 := SEL (stConfigOverride.OverrideJerk, _stDriveConfig.fV
 _fbMoveVelocity.Direction 	 := SEL(fVelocity >= 0, MC_Positive_Direction, MC_Negative_Direction);
 
 IF  NOT _bReqMoveVelocity AND (OperatingMode = E_OperatingMode.Automatic OR OperatingMode = E_OperatingMode.Service) THEN
+	_bReqMoveVelRejected := FALSE;
 	_bReqMoveVelocity := TRUE;
 END_IF
 ]]></ST>

@@ -992,7 +992,7 @@ External Setpoint Generation:
 		</System>
 		<Plc>
 			<Project GUID="{23D82707-207A-48A7-9584-A2B50A95757A}" Name="DriveWrapper" PrjFilePath="DriveWrapper\DriveWrapper.plcproj" TmcFilePath="DriveWrapper\DriveWrapper.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{38105ED5-75BE-13EA-6C6D-D19A635E8FD6}" TmcPath="DriveWrapper\DriveWrapper.tmc">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcHash="{3D2B4B13-37AD-72B7-5DB1-3DE81ADDB1F1}" TmcPath="DriveWrapper\DriveWrapper.tmc">
 					<Name>DriveWrapper Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="2" AreaNo="1">
